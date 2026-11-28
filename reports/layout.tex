@@ -22,17 +22,14 @@
 \setlength{\heavyrulewidth}{0pt}
 \setlength{\lightrulewidth}{0pt}
 \setlength{\cmidrulewidth}{0pt}
-\AtBeginEnvironment{longtable}{\small\setstretch{1.08}\rowcolors{2}{rowshade}{white}}
 \widowpenalty=10000
 \clubpenalty=10000
 \raggedbottom
 \usepackage{hyperref}
 \hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue,pdftitle={California Grid Analytics},pdfauthor={Sileshi Hirpa},pdfsubject={Audited grid demand and forecast evaluation},pdfkeywords={California, grid, forecasting, data quality}}
 
-% Pandoc longtables are boxed to prevent a table splitting across pages.
+% Small publication tables use native, nonbreaking tabular environments.
 \usepackage{float}
-\BeforeBeginEnvironment{longtable}{\begin{table}[H]\begin{minipage}{\linewidth}}
-\AfterEndEnvironment{longtable}{\end{minipage}\end{table}}
 \usepackage{caption}
 \captionsetup{justification=raggedright,singlelinecheck=false,font=small}
 \newcommand{\figurecaption}[1]{\par\begingroup\small\raggedright #1\par\endgroup}

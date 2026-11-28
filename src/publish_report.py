@@ -11,6 +11,22 @@ MET=ROOT/'outputs/metrics'
 def read(name):return json.loads((MET/name).read_text())
 
 
+def pdf_table(match):
+    """Render these small publication tables without Pandoc longtable internals."""
+    import re
+    lines = match.group(0).strip().splitlines()
+    cells = [[cell.strip() for cell in line.strip().strip('|').split('|')] for line in lines]
+    alignment = ''.join('r' if cell.endswith(':') else 'l' for cell in cells[1])
+    def escape(value):
+        for old, new in [('&', r'\&'), ('%', r'\%'), ('_', r'\_'), ('#', r'\#')]:
+            value = value.replace(old, new)
+        return re.sub(r'\*\*(.*?)\*\*', lambda m:r'\textbf{'+m.group(1)+'}', value)
+    rows = [' & '.join(escape(cell) for cell in row)+r' \\' for row in [cells[0]]+cells[2:]]
+    return ('```{=latex}\n'+r'\begin{table}[H]\centering\small\setstretch{1.08}'+'\n'
+            +r'\rowcolors{2}{rowshade}{white}'+ '\n'+r'\begin{tabular}{'+alignment+'}\n'
+            +'\n'.join(rows)+'\n'+r'\end{tabular}\end{table}'+'\n```\n')
+
+
 def generate():
     s=read('forecast_benchmark.json');q=read('quality_audit.json')['authorities'];e=read('event_validation.json');d=read('operator_diagnostics.json');v=read('forecast_sensitivity.json')['variants'];replay=read('replay_audit.json')
     spec=json.loads((ROOT/'config/holdout.json').read_text());frozen=json.loads((ROOT/'config/frozen_benchmark.json').read_text())
@@ -251,6 +267,7 @@ The component inventory records the full source commit for individual file ports
             text=re.sub(r'https?://[^\s]+', lambda m:'<'+m.group(0)+'>', text)
             text='```{=latex}\n\\begin{apareferences}\n```\n\n'+text+'\n\n```{=latex}\n\\end{apareferences}\n```'
         text=re.sub(r'!\[(.*?)\]\((assets/figures/[^)]+)\)', lambda m:'\\begin{center}\n\\includegraphics[width=4.9in]{'+m.group(2)+'}\n\\end{center}\n\n\\figurecaption{'+m.group(1).replace('_', r'\_')+'}',text)
+        text=re.sub(r'(?m)^\|[^\n]+\|\n\|[ :|\-]+\|\n(?:\|[^\n]+\|(?:\n|$))+', pdf_table, text)
         pdf.append(('\\clearpage\n\n' if pdf else '')+('\\tableofcontents' if title=='Contents' else '# '+title+(' {.unnumbered}' if title=='Related work' else '')+'\n\n'+text))
     (ROOT/'reports/report_body.md').write_text('\n\n'.join(pdf)+'\n')
     make_figures()

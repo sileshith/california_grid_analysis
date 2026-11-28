@@ -98,14 +98,19 @@ For event screening, normalization uses only trailing observations. A day's scor
 
 Across 265 matched delivery days, the geometric mean of the five authority-level model-to-operator MAE ratios was 1.471, with a one-sided 95% upper bound of 1.571. A ratio of 1 denotes parity. The result supports retaining the operator forecasts across the five authorities. The model recorded lower mean daily errors for CISO (1,486 versus 2,161 MW) and LDWP (243 versus 305 MW), but interpreting those differences requires checking demand definitions and hour alignment.
 
-| Authority | Model daily MAE (MW) | Operator daily MAE (MW) | Ratio |
-| --- | ---: | ---: | ---: |
-| BANC | 174.0 | 55.3 | 3.145 |
-| CISO | 1,486.5 | 2,160.6 | 0.688 |
-| IID | 53.5 | 28.7 | 1.862 |
-| LDWP | 243.1 | 304.7 | 0.798 |
-| TIDC | 24.2 | 11.3 | 2.141 |
-| **G (geometric mean)** | | | **1.471** |
+```{=latex}
+\begin{table}[H]\centering\small\setstretch{1.08}
+\rowcolors{2}{rowshade}{white}
+\begin{tabular}{lrrr}
+Authority & Model daily MAE (MW) & Operator daily MAE (MW) & Ratio \\
+BANC & 174.0 & 55.3 & 3.145 \\
+CISO & 1,486.5 & 2,160.6 & 0.688 \\
+IID & 53.5 & 28.7 & 1.862 \\
+LDWP & 243.1 & 304.7 & 0.798 \\
+TIDC & 24.2 & 11.3 & 2.141 \\
+\textbf{G (geometric mean)} &  &  & \textbf{1.471} \\
+\end{tabular}\end{table}
+```
 
 Coverage is 31,794 matched authority-hours from 33,005 intended over 265 matched delivery days. Reported-demand sensitivity gives G = 1.455. The upper bound remains above parity, so changing the retrospective target does not provide systemwide adoption evidence.
 
@@ -121,14 +126,19 @@ Coverage is 31,794 matched authority-hours from 33,005 intended over 265 matched
 
 Across the seasonal weeks, CISO EIA forecasts agree with OASIS DAM within 0.24-0.26 MW mean absolute difference, but adjusted actuals differ by 241-1,192 MW. LDWP's sampled ratio changes from 0.855 to 4.454 when OASIS actuals replace its EIA target. This supports a demand-definition caveat, not a superiority claim.
 
-| Post-freeze target variant | G | Upper bound | Days |
-| --- | ---: | ---: | ---: |
-| Adjusted hour shift -1 | 1.169 | 1.216 | 265 |
-| Adjusted hour shift +0 | 1.471 | 1.571 | 265 |
-| Adjusted hour shift +1 | 1.205 | 1.256 | 265 |
-| Reported hour shift -1 | 1.164 | 1.210 | 263 |
-| Reported hour shift +0 | 1.455 | 1.544 | 263 |
-| Reported hour shift +1 | 1.200 | 1.247 | 263 |
+```{=latex}
+\begin{table}[H]\centering\small\setstretch{1.08}
+\rowcolors{2}{rowshade}{white}
+\begin{tabular}{lrrr}
+Post-freeze target variant & G & Upper bound & Days \\
+Adjusted hour shift -1 & 1.169 & 1.216 & 265 \\
+Adjusted hour shift +0 & 1.471 & 1.571 & 265 \\
+Adjusted hour shift +1 & 1.205 & 1.256 & 265 \\
+Reported hour shift -1 & 1.164 & 1.210 & 263 \\
+Reported hour shift +0 & 1.455 & 1.544 & 263 \\
+Reported hour shift +1 & 1.200 & 1.247 & 263 \\
+\end{tabular}\end{table}
+```
 
 Hour shifts are diagnostics. The LDWP-only net-charging proxy is exploratory. Full variant definitions and coverage are in the web report.
 
@@ -164,12 +174,17 @@ Monitoring should track the most recent complete publication, expected authority
 
 ## Verification status
 
-| Item | Status | Evidence |
-| --- | --- | --- |
-| Fixture pipeline | Verified | 48 tests passed in the hosted fixture step. |
-| PostgreSQL transaction | Verified | Hosted PostgreSQL service test passed. |
-| Frozen replay | Partial | All fields outside Prophet matched. |
-| Continuous deployment | Not verified | No observed unattended service run. |
+```{=latex}
+\begin{table}[H]\centering\small\setstretch{1.08}
+\rowcolors{2}{rowshade}{white}
+\begin{tabular}{lll}
+Item & Status & Evidence \\
+Fixture pipeline & Verified & 48 tests passed in the hosted fixture step. \\
+PostgreSQL transaction & Verified & Hosted PostgreSQL service test passed. \\
+Frozen replay & Partial & All fields outside Prophet matched. \\
+Continuous deployment & Not verified & No observed unattended service run. \\
+\end{tabular}\end{table}
+```
 
 \begin{center}
 \includegraphics[width=4.9in]{assets/figures/architecture.pdf}

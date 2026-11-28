@@ -1,5 +1,5 @@
 {
-  "pdf_sha256": "364f70ff873f8a2f82c9710a5695c5dd51a06566b2d29c50fa1de3aa45a75fcf",
+  "pdf_sha256": "fd754ba7dadb1381c2fbe47bf85357e2d52aac2862798d5cd72842ee8cc129ba",
   "pages": 16,
   "rendered_pages": [
     1,
@@ -37,5 +37,6 @@
     "hygiene": "passed",
     "stale_numbers": "0 findings in 26 files; exact scope and patterns in stale_number_check.json"
   },
-  "frozen_metrics": "Unchanged"
+  "frozen_metrics": "Unchanged",
+  "tables": "Native nonbreaking LaTeX tabular blocks avoid version-dependent Pandoc longtable grouping; all three tables inspected."
 }

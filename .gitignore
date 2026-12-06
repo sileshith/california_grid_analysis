@@ -71,4 +71,9 @@ outputs/operations/
 *.parquet
 
 .venv/
+.venv-production/
+*.egg-info/
+build/
+dist/
+.uv-cache/
 .artifacts/

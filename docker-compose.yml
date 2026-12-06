@@ -1,34 +1,115 @@
+x-airflow: &airflow
+  build:
+    context: .
+    target: airflow
+  environment: &airflow-env
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DATABASE_URL:?set AIRFLOW_DATABASE_URL}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?set AIRFLOW_FERNET_KEY}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?set AIRFLOW_WEBSERVER_SECRET_KEY}
+    GRID_DATABASE_URL: ${GRID_DATABASE_URL:?set GRID_DATABASE_URL}
+    GRID_WORKSPACE: /var/lib/grid
+    GRID_INPUT_CSV: ${GRID_INPUT_CSV:-}
+    EIA_API_KEY: ${EIA_API_KEY:-}
+  volumes:
+    - workspace:/var/lib/grid
+    - airflow-logs:/opt/airflow/logs
+    - ${GRID_CONTAINER_INPUT_DIR:-./data/raw}:/inputs:ro
+  depends_on:
+    database:
+      condition: service_healthy
+    workspace-init:
+      condition: service_completed_successfully
+
 services:
   database:
-    image: postgres:16
+    image: postgres:16.16-bookworm
     environment:
-      POSTGRES_USER: grid
-      POSTGRES_DB: grid
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      GRID_DB_PASSWORD: ${GRID_DB_PASSWORD:?set GRID_DB_PASSWORD}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?set AIRFLOW_DB_PASSWORD}
     volumes:
       - database:/var/lib/postgresql/data
+      - ./docker/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U grid -d grid"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
-  scheduler:
-    image: apache/airflow:2.10.5-python3.12
-    command: standalone
+
+  workspace-init:
+    image: busybox:1.37.0
+    user: "0:0"
+    command: ["sh", "-ec", "chown 10001:0 /var/lib/grid && chmod 2775 /var/lib/grid"]
+    volumes:
+      - workspace:/var/lib/grid
+
+  app:
+    profiles: [tools]
+    build:
+      context: .
+      target: runtime
+    user: "10001:0"
+    environment:
+      GRID_WORKSPACE: /var/lib/grid
+      GRID_DATABASE_URL: ${GRID_DATABASE_URL:?set GRID_DATABASE_URL}
+      EIA_API_KEY: ${EIA_API_KEY:-}
+    volumes:
+      - workspace:/var/lib/grid
+      - ${GRID_CONTAINER_INPUT_DIR:-./data/raw}:/inputs:ro
     depends_on:
       database:
         condition: service_healthy
+      workspace-init:
+        condition: service_completed_successfully
+
+  airflow-init:
+    <<: *airflow
+    profiles: [airflow]
     environment:
-      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${GRID_COMPOSE_DATABASE_URL:?set a PostgreSQL URL for the database service}
-      GRID_DATABASE_URL: ${GRID_COMPOSE_DATABASE_URL}
-      GRID_STAGE: /opt/airflow/stage
-      EIA_API_KEY: ${EIA_API_KEY:-}
-      PYTHONPATH: /opt/grid
-    volumes:
-      - .:/opt/grid:ro
-      - ./dags/grid_interval_operations.py:/opt/airflow/dags/grid_interval_operations.py:ro
-      - stage:/opt/airflow/stage
+      <<: *airflow-env
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?set AIRFLOW_ADMIN_PASSWORD}
+    command:
+      - bash
+      - -ec
+      - |
+        airflow db migrate
+        if ! airflow users list --output json | python -c 'import json,sys; sys.exit(not any(u["username"] == "gridadmin" for u in json.load(sys.stdin)))'; then
+          airflow users create --username gridadmin --password "$$AIRFLOW_ADMIN_PASSWORD" --firstname Grid --lastname Admin --role Admin --email gridadmin@localhost
+        fi
+
+  airflow-scheduler:
+    <<: *airflow
+    profiles: [airflow]
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$$HOSTNAME\""]
+      interval: 15s
+      timeout: 15s
+      retries: 20
+
+  airflow-webserver:
+    <<: *airflow
+    profiles: [airflow]
+    command: webserver
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
 volumes:
   database:
-  stage:
+  workspace:
+  airflow-logs:

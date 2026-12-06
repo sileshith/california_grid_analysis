@@ -1,0 +1,16 @@
+**
+!pyproject.toml
+!requirements/
+!requirements/*.lock
+!src/
+!src/california_grid/
+!src/california_grid/**
+!docs/
+!docs/production_phase1.md
+!dags/
+!dags/production_grid_operations.py
+!docker/
+!docker/grid-entrypoint.sh
+**/__pycache__/**
+**/*.pyc
+# Deliberate allowlist: data, secrets, .git and protected local folders never enter build context.

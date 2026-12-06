@@ -1,0 +1,70 @@
+name: Production Phase 1
+on:
+  pull_request:
+  push:
+    branches: ["production/**", "main"]
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12']
+    services:
+      postgres:
+        image: postgres:16.16-bookworm
+        env:
+          POSTGRES_DB: gridtest
+          POSTGRES_USER: gridtest
+          POSTGRES_PASSWORD: gridtest
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U gridtest -d gridtest" --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --require-hashes -r requirements/build.lock -r requirements/development.lock
+      - run: python -m pip install --no-deps --no-build-isolation -e .
+      - run: python -m pytest -c pyproject.toml
+        env:
+          GRID_TEST_DATABASE_URL: postgresql+psycopg2://gridtest:gridtest@localhost:5432/gridtest
+      - run: python -m ruff check src/california_grid tests_production dags/production_grid_operations.py
+      - run: python -m build --no-isolation
+      - run: python -m pip install --no-deps --force-reinstall dist/*.whl
+      - name: Installed wheel works outside checkout
+        run: cd /tmp && grid config && python -c 'import california_grid; print(california_grid.__version__)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-wheel-${{ matrix.python }}
+          path: dist/*.whl
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --require-hashes -r requirements/build.lock -r requirements/development.lock
+      - run: pip install --no-deps --no-build-isolation -e .
+      - name: Configure synthetic container run
+        run: python scripts/verify_containers.py prepare
+      - name: Build and start isolated runtimes
+        run: |
+          docker compose --env-file .artifacts/container.env --profile tools build app
+          docker compose --env-file .artifacts/container.env --profile airflow --profile tools up -d --build --wait --wait-timeout 300 database workspace-init airflow-init airflow-scheduler airflow-webserver
+      - name: Validate application image and real scheduled task path
+        run: |
+          docker compose --env-file .artifacts/container.env --profile tools run --rm app config
+          docker compose --env-file .artifacts/container.env --profile airflow exec -T airflow-scheduler airflow dags list-import-errors --output json > .artifacts/dag-errors.json
+          python -c 'import json; assert not json.load(open(".artifacts/dag-errors.json"))'
+          docker compose --env-file .artifacts/container.env --profile airflow exec -T airflow-scheduler airflow dags test production_grid_interval 2026-03-02
+          docker compose --env-file .artifacts/container.env exec -T database psql -U grid -d grid -c 'SELECT COUNT(*) FROM grid_current' -tA > .artifacts/published-count.txt
+          python -c 'assert int(open(".artifacts/published-count.txt").read().strip()) == 120'
+      - name: Container diagnostics on failure
+        if: failure()
+        run: docker compose --env-file .artifacts/container.env --profile airflow --profile tools logs --no-color --tail 80
+      - name: Remove disposable CI resources
+        if: always()
+        run: docker compose --env-file .artifacts/container.env --profile airflow --profile tools down -v

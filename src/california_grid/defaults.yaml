@@ -1,0 +1,12 @@
+workspace: ~/.local/share/california-grid
+authorities: [BANC, CISO, IID, LDWP, TIDC]
+timezone: America/Los_Angeles
+ingestion:
+  page_size: 5000
+  max_pages: 1000
+  timeout_seconds: 60
+  retries: 3
+paths:
+  raw: raw
+  stage: stage
+  exports: exports
